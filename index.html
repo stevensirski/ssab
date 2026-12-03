@@ -90,12 +90,12 @@
 <div id="detail"><div class="box"></div></div>
 <div id="player"><span class="now" id="now"></span><button class="skip" data-s="-30" aria-label="Back 30 seconds">↺ 30</button><audio id="audio" controls preload="none"></audio><button class="skip" data-s="30" aria-label="Forward 30 seconds">30 ↻</button></div>
 
-<script src="episodes.js"></script>
+<script src="episodes-recent.js"></script>
 <script>
-const EPS = window.EPISODES;
-EPS.forEach(e => e.hay = (e.t + " " + e.n + " " + e.c.map(c => c[1]).join(" ")).toLowerCase());
+let EPS = window.EPISODES, full = false;
+const index = () => EPS.forEach(e => e.hay = (e.t + " " + e.n + " " + e.c.map(c => c[1]).join(" ")).toLowerCase());
+index();
 const wall = document.getElementById("wall"), q = document.getElementById("q"), count = document.getElementById("count");
-const years = [...new Set(EPS.map(e => e.d.slice(0, 4)))].sort().reverse();
 let year = "all", shown = [], rendered = 0;
 const PAGE = 60;
 
@@ -177,22 +177,32 @@ function apply() {
   shown = EPS.filter(e => (year === "all" || e.d.startsWith(year)) && terms.every(t => e.hay.includes(t)));
   wall.innerHTML = ""; rendered = 0;
   renderMore();
-  count.textContent = shown.length.toLocaleString() + " episodes";
+  count.textContent = full ? shown.length.toLocaleString() + " episodes" : "Loading the full archive…";
   document.getElementById("empty").style.display = shown.length ? "none" : "block";
 }
 
 const yearsEl = document.getElementById("years");
-["all", ...years].forEach(y => {
+function yearChips() {
+  yearsEl.innerHTML = "";
+  const years = [...new Set(EPS.map(e => e.d.slice(0, 4)))].sort().reverse();
+  ["all", ...years].forEach(y => {
   const b = document.createElement("button");
-  b.className = "chip" + (y === "all" ? " on" : ""); b.textContent = y === "all" ? "All years" : y;
+  b.className = "chip" + (y === year ? " on" : ""); b.textContent = y === "all" ? "All years" : y;
   b.onclick = () => { year = y; yearsEl.querySelectorAll(".chip").forEach(c => c.classList.toggle("on", c === b)); apply(); };
   yearsEl.appendChild(b);
-});
+  });
+}
+yearChips();
 
 let t; q.addEventListener("input", () => { clearTimeout(t); t = setTimeout(apply, 150); });
 new IntersectionObserver(es => { if (es[0].isIntersecting && rendered < shown.length) renderMore(); }, {rootMargin: "800px"})
   .observe(document.getElementById("more"));
 apply();
+// The full archive (~2 MB) loads after the newest episodes are on screen
+const fullJs = document.createElement("script");
+fullJs.src = "episodes.js";
+fullJs.onload = () => { EPS = window.EPISODES; full = true; index(); yearChips(); const n = rendered; apply(); while (rendered < Math.min(n, shown.length)) renderMore(); };
+document.body.appendChild(fullJs);
 </script>
 </body>
 </html>
