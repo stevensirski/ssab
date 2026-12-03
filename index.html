@@ -46,6 +46,9 @@
   .btns { display: flex; gap: 8px; }
   .btns a, .btns button { flex: 1; text-align: center; padding: 7px 0; border-radius: 999px; border: 0; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; }
   .spot { background: var(--accent); color: #000; }
+  .spot.soundcloud { background: #ff5500; color: #fff; }
+  .spot.podbean { background: #8dc63f; color: #000; }
+  .spot.link { background: #3a3a3c; color: var(--fg); }
   .play { background: #f2f2f2; color: #111; }
   mark { background: #ffd54a; color: #111; padding: 0 1px; border-radius: 2px; }
 
@@ -102,6 +105,8 @@ function hi(text, terms) {
   terms.forEach(t => { if (t.length > 1) h = h.replace(new RegExp("(" + t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "gi"), "<mark>$1</mark>"); });
   return h;
 }
+const HOSTS = {spotify: "Spotify", soundcloud: "SoundCloud", podbean: "Podbean", link: "Listen"};
+function listen(e) { const h = HOSTS[e.h] ? e.h : "link"; return `<a class="spot ${h}" href="${esc(e.s)}" target="_blank" rel="noopener">${HOSTS[h]}</a>`; }
 function fmtDate(d) { return new Date(d + "T12:00:00").toLocaleDateString("en-US", {weekday: "short", month: "long", day: "numeric", year: "numeric"}); }
 
 function card(e, terms) {
@@ -115,7 +120,7 @@ function card(e, terms) {
       <div class="date">${fmtDate(e.d)}${e.m ? " · " + e.m + " min" : ""}</div>
       <h2>${hi(e.t, terms)}</h2>
       <div class="scroll">${e.n ? `<p>${hi(e.n, terms)}</p>` : ""}${chapters}</div>
-      <div class="btns">${e.s ? `<a class="spot" href="${esc(e.s)}" target="_blank" rel="noopener">Spotify</a>` : ""}${e.a ? `<button class="play">▶ Play</button>` : ""}</div>
+      <div class="btns">${e.s ? listen(e) : ""}${e.a ? `<button class="play">▶ Play</button>` : ""}</div>
     </div></div>`;
   el.addEventListener("click", ev => {
     if (ev.target.closest("a")) return;
@@ -131,7 +136,7 @@ function detail(e) {
   d.querySelector(".box").innerHTML = `<button class="close" aria-label="Close">×</button>${e.i ? `<img src="${esc(e.i)}" alt="">` : ""}
     <div class="body"><div class="date" style="color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em">${fmtDate(e.d)}${e.m ? " · " + e.m + " min" : ""}</div>
     <h2>${hi(e.t, terms)}</h2>
-    <div class="btns" style="max-width:360px">${e.s ? `<a class="spot" href="${esc(e.s)}" target="_blank" rel="noopener">Spotify</a>` : ""}${e.a ? `<button class="play">▶ Play</button>` : ""}</div>
+    <div class="btns" style="max-width:360px">${e.s ? listen(e) : ""}${e.a ? `<button class="play">▶ Play</button>` : ""}</div>
     ${e.n ? `<p>${hi(e.n, terms)}</p>` : ""}${e.c.length ? `<h3>Chapters</h3><ol>${e.c.map(c => `<li${e.a ? ` class="seek" data-at="${esc(c[0])}" title="Play from ${esc(c[0])}"` : ""}><span>${esc(c[0])}</span>${hi(c[1], terms)}</li>`).join("")}</ol>` : ""}</div>`;
   d.querySelectorAll("li.seek").forEach(li => li.addEventListener("click", () => play(e, secs(li.dataset.at))));
   d.querySelector(".play")?.addEventListener("click", () => play(e));
