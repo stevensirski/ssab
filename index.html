@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SSAB Episode Wall</title>
+<meta name="description" content="Every episode of the Steven Sirski Audio Blog: search the show notes and chapters, and play any episode.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  :root {
+    --bg: #111; --fg: #f2f2f2; --muted: #a8a8a8; --card-back: #1d1d1f; --accent: #1db954; --chip: #2a2a2c; --chip-on: #f2f2f2;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+
+  header { position: sticky; top: 0; z-index: 10; background: rgba(17,17,17,.94); backdrop-filter: blur(8px); padding: 14px 16px 12px; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 20px; letter-spacing: .02em; }
+  #q { flex: 1; min-width: 200px; padding: 10px 14px; border-radius: 999px; border: 1px solid #333; background: #1b1b1b; color: var(--fg); font-size: 15px; }
+  #count { color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .chips { margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { border: 0; padding: 5px 12px; border-radius: 999px; background: var(--chip); color: var(--fg); cursor: pointer; font-size: 13px; }
+  .chip.on { background: var(--chip-on); color: #111; }
+
+  #wall { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; background: #000; }
+  @media (max-width: 1000px) { #wall { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 560px) { #wall { grid-template-columns: repeat(2, 1fr); } }
+
+  .card { aspect-ratio: 1; perspective: 1200px; cursor: pointer; }
+  .inner { position: relative; width: 100%; height: 100%; transition: transform .6s cubic-bezier(.2,.7,.2,1); transform-style: preserve-3d; }
+  @media (hover: hover) { body:not(.scrolling) .card:hover .inner { transform: rotateY(180deg); } }
+  .card.flip .inner { transform: rotateY(180deg); }
+  .face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; }
+  .front img { width: 100%; height: 100%; object-fit: cover; display: block; background: #222; }
+  .front .noart { display: flex; align-items: center; justify-content: center; height: 100%; background: #262626; font-weight: 700; padding: 12px; text-align: center; }
+  .back { transform: rotateY(180deg); background: var(--card-back); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+  .back .date { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+  .back h2 { margin: 0; font-size: 16px; line-height: 1.25; }
+  .back .scroll { flex: 1; overflow: hidden; font-size: 13px; color: #d6d6d6; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+  .back .scroll p { margin: 0 0 8px; white-space: pre-line; }
+  .back ol { margin: 0; padding-left: 0; list-style: none; }
+  .back li { display: flex; gap: 8px; padding: 1px 0; }
+  .back li span { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 40px; }
+  .btns { display: flex; gap: 8px; }
+  .btns a, .btns button { flex: 1; text-align: center; padding: 7px 0; border-radius: 999px; border: 0; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; }
+  .spot { background: var(--accent); color: #000; }
+  .play { background: #f2f2f2; color: #111; }
+  mark { background: #ffd54a; color: #111; padding: 0 1px; border-radius: 2px; }
+
+  #player { position: fixed; left: 0; right: 0; bottom: 0; background: #1b1b1b; border-top: 1px solid #333; padding: 8px 16px; display: none; align-items: center; gap: 12px; z-index: 20; }
+  #player.on { display: flex; }
+  #player .now { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
+  #player audio { flex: 1; }
+  .skip { border: 0; background: #2f2f31; color: var(--fg); border-radius: 999px; padding: 7px 12px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .skip:hover { background: #444; }
+  #detail li.seek { cursor: pointer; border-radius: 6px; padding: 3px 6px; margin: 0 -6px; }
+  #detail li.seek:hover { background: #2c2c2e; }
+  #detail li.seek span { color: var(--accent); }
+  @media (max-width: 560px) { #player .now { display: none; } }
+  .more { background: #3a3a3c; color: var(--fg); }
+  #detail { position: fixed; inset: 0; background: rgba(0,0,0,.75); z-index: 30; display: none; align-items: center; justify-content: center; padding: 16px; }
+  #detail.on { display: flex; }
+  #detail .box { background: var(--card-back); max-width: 720px; width: 100%; max-height: 88vh; overflow-y: auto; border-radius: 14px; padding: 0 0 20px; overscroll-behavior: contain; }
+  #detail .box img { width: 100%; max-height: 320px; object-fit: cover; display: block; border-radius: 14px 14px 0 0; }
+  #detail .body { padding: 16px 22px 0; }
+  #detail h2 { margin: 4px 0 12px; font-size: 22px; }
+  #detail p { white-space: pre-line; color: #ddd; }
+  #detail ol { padding: 0; list-style: none; } #detail li { display: flex; gap: 10px; padding: 2px 0; } #detail li span { color: var(--muted); min-width: 48px; font-variant-numeric: tabular-nums; }
+  #detail .close { position: sticky; top: 10px; float: right; margin: 10px 10px 0 0; border: 0; background: rgba(0,0,0,.6); color: #fff; width: 34px; height: 34px; border-radius: 50%; font-size: 18px; cursor: pointer; }
+  #empty { display: none; padding: 60px 16px; text-align: center; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <h1>SSAB</h1>
+    <input id="q" type="search" placeholder="Search titles, show notes, chapters…" autocomplete="off">
+    <span id="count"></span>
+  </div>
+  <div class="chips" id="years"></div>
+</header>
+<main id="wall"></main>
+<div id="empty">No episodes match.</div>
+<div id="more" style="height:1px"></div>
+<div id="detail"><div class="box"></div></div>
+<div id="player"><span class="now" id="now"></span><button class="skip" data-s="-30" aria-label="Back 30 seconds">↺ 30</button><audio id="audio" controls preload="none"></audio><button class="skip" data-s="30" aria-label="Forward 30 seconds">30 ↻</button></div>
+
+<script src="episodes.js"></script>
+<script>
+const EPS = window.EPISODES;
+EPS.forEach(e => e.hay = (e.t + " " + e.n + " " + e.c.map(c => c[1]).join(" ")).toLowerCase());
+const wall = document.getElementById("wall"), q = document.getElementById("q"), count = document.getElementById("count");
+const years = [...new Set(EPS.map(e => e.d.slice(0, 4)))].sort().reverse();
+let year = "all", shown = [], rendered = 0;
+const PAGE = 60;
+
+const esc = s => s.replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+function hi(text, terms) {
+  let h = esc(text);
+  terms.forEach(t => { if (t.length > 1) h = h.replace(new RegExp("(" + t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "gi"), "<mark>$1</mark>"); });
+  return h;
+}
+function fmtDate(d) { return new Date(d + "T12:00:00").toLocaleDateString("en-US", {weekday: "short", month: "long", day: "numeric", year: "numeric"}); }
+
+function card(e, terms) {
+  const el = document.createElement("div");
+  el.className = "card";
+  const front = e.i ? `<img loading="lazy" src="${esc(e.i)}" alt="${esc(e.t)}">` : `<div class="noart">${esc(e.t)}</div>`;
+  const chapters = e.c.length ? `<ol>${e.c.map(c => `<li><span>${esc(c[0])}</span>${hi(c[1], terms)}</li>`).join("")}</ol>` : "";
+  el.innerHTML = `<div class="inner">
+    <div class="face front">${front}</div>
+    <div class="face back">
+      <div class="date">${fmtDate(e.d)}${e.m ? " · " + e.m + " min" : ""}</div>
+      <h2>${hi(e.t, terms)}</h2>
+      <div class="scroll">${e.n ? `<p>${hi(e.n, terms)}</p>` : ""}${chapters}</div>
+      <div class="btns">${e.s ? `<a class="spot" href="${esc(e.s)}" target="_blank" rel="noopener">Spotify</a>` : ""}${e.a ? `<button class="play">▶ Play</button>` : ""}</div>
+    </div></div>`;
+  el.addEventListener("click", ev => {
+    if (ev.target.closest("a")) return;
+    if (ev.target.closest(".play")) { play(e); return; }
+    detail(e);
+  });
+  return el;
+}
+
+function detail(e) {
+  const terms = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const d = document.getElementById("detail");
+  d.querySelector(".box").innerHTML = `<button class="close" aria-label="Close">×</button>${e.i ? `<img src="${esc(e.i)}" alt="">` : ""}
+    <div class="body"><div class="date" style="color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em">${fmtDate(e.d)}${e.m ? " · " + e.m + " min" : ""}</div>
+    <h2>${hi(e.t, terms)}</h2>
+    <div class="btns" style="max-width:360px">${e.s ? `<a class="spot" href="${esc(e.s)}" target="_blank" rel="noopener">Spotify</a>` : ""}${e.a ? `<button class="play">▶ Play</button>` : ""}</div>
+    ${e.n ? `<p>${hi(e.n, terms)}</p>` : ""}${e.c.length ? `<h3>Chapters</h3><ol>${e.c.map(c => `<li${e.a ? ` class="seek" data-at="${esc(c[0])}" title="Play from ${esc(c[0])}"` : ""}><span>${esc(c[0])}</span>${hi(c[1], terms)}</li>`).join("")}</ol>` : ""}</div>`;
+  d.querySelectorAll("li.seek").forEach(li => li.addEventListener("click", () => play(e, secs(li.dataset.at))));
+  d.querySelector(".play")?.addEventListener("click", () => play(e));
+  d.classList.add("on"); document.body.style.overflow = "hidden";
+}
+function closeDetail() { document.getElementById("detail").classList.remove("on"); document.body.style.overflow = ""; }
+document.getElementById("detail").addEventListener("click", ev => { if (ev.target.id === "detail" || ev.target.closest(".close")) closeDetail(); });
+document.addEventListener("keydown", ev => { if (ev.key === "Escape") closeDetail(); });
+document.querySelectorAll(".skip").forEach(b => b.addEventListener("click", () => {
+  const a = document.getElementById("audio"); a.currentTime = Math.max(0, Math.min((a.duration || 1e9) - 1, a.currentTime + +b.dataset.s));
+}));
+let scrollT; addEventListener("scroll", () => { document.body.classList.add("scrolling"); clearTimeout(scrollT); scrollT = setTimeout(() => document.body.classList.remove("scrolling"), 180); }, {passive: true});
+
+function secs(at) { return at.split(":").reduce((t, n) => t * 60 + (+n || 0), 0); }
+let playing = null;
+function play(e, at) {
+  const a = document.getElementById("audio");
+  if (playing !== e) {
+    playing = e; a.src = e.a;
+    if (at) a.addEventListener("loadedmetadata", () => { a.currentTime = at; }, {once: true});
+  } else if (at !== undefined) a.currentTime = at;
+  a.play();
+  document.getElementById("now").textContent = e.t;
+  document.getElementById("player").classList.add("on");
+  document.body.style.paddingBottom = "64px";
+}
+
+function renderMore() {
+  const terms = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const frag = document.createDocumentFragment();
+  shown.slice(rendered, rendered + PAGE).forEach(e => frag.appendChild(card(e, terms)));
+  wall.appendChild(frag);
+  rendered = Math.min(rendered + PAGE, shown.length);
+}
+
+function apply() {
+  const terms = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  shown = EPS.filter(e => (year === "all" || e.d.startsWith(year)) && terms.every(t => e.hay.includes(t)));
+  wall.innerHTML = ""; rendered = 0;
+  renderMore();
+  count.textContent = shown.length.toLocaleString() + " episodes";
+  document.getElementById("empty").style.display = shown.length ? "none" : "block";
+}
+
+const yearsEl = document.getElementById("years");
+["all", ...years].forEach(y => {
+  const b = document.createElement("button");
+  b.className = "chip" + (y === "all" ? " on" : ""); b.textContent = y === "all" ? "All years" : y;
+  b.onclick = () => { year = y; yearsEl.querySelectorAll(".chip").forEach(c => c.classList.toggle("on", c === b)); apply(); };
+  yearsEl.appendChild(b);
+});
+
+let t; q.addEventListener("input", () => { clearTimeout(t); t = setTimeout(apply, 150); });
+new IntersectionObserver(es => { if (es[0].isIntersecting && rendered < shown.length) renderMore(); }, {rootMargin: "800px"})
+  .observe(document.getElementById("more"));
+apply();
+</script>
+</body>
+</html>
