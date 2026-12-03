@@ -97,7 +97,7 @@ const index = () => EPS.forEach(e => e.hay = (e.t + " " + e.n + " " + e.c.map(c 
 index();
 const wall = document.getElementById("wall"), q = document.getElementById("q"), count = document.getElementById("count");
 let year = "all", shown = [], rendered = 0;
-const PAGE = 60;
+const PAGE = 20;
 
 const esc = s => s.replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 function hi(text, terms) {
